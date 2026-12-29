@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>On the Present Height of the Chain</title>
+<link rel="preload" href="fonts/lmroman10-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/clock.css">
+</head>
+<body data-state="awaiting">
+<div class="page">
+  <header class="runhead"><span class="sc">btc.xyogism.lol</span><span>a block clock, typeset</span></header>
+
+  <div class="maketitle">
+    <h1>On the Present Height of the Chain</h1>
+    <p class="author sc"><span id="author">the operator</span><sup class="thanks">*</sup></p>
+    <p class="affil">a Bitcoin full node, run by its operator</p>
+    <p class="date" id="today">\today</p>
+  </div>
+
+  <section class="abstract">
+    <h2>Abstract</h2>
+    <p><strong>This is real data from the operator&rsquo;s own node.</strong>
+      <span id="source-note">Every figure below is read from a Bitcoin full node run by the operator, not from a public API.</span>
+      No third party is consulted, no tracker is loaded, and the page updates itself the moment a block arrives.
+      Where the node has not answered, the page says so and prints a dash rather than a guess.</p>
+  </section>
+
+  <p class="status" aria-live="polite"><span class="dot"></span><span id="status-text">awaiting node data&hellip;</span></p>
+  <div class="banner awaiting"><span class="sc">Awaiting node data.</span> <span id="await-why">No answer from <span class="tt">/api/clock</span> yet.</span> Nothing on this page is a measurement until this notice disappears.</div>
+  <div class="banner stale"><span class="sc" id="stale-title">Feed paused.</span> <span id="stale-msg">The node has not reported for a while; figures below are from the last report.</span></div>
+  <div class="banner syncing"><span class="sc">Syncing.</span> The node is still verifying the chain (<span id="sync-pct">—</span>); the height below is the node&rsquo;s, not the network&rsquo;s.</div>
+
+  <div class="display" aria-label="Current block height">
+    <div class="eq"><span class="lhs">H</span><span class="rel">=</span><span class="height" id="height">&mdash;</span></div>
+    <div class="eqno">(1)</div>
+  </div>
+
+  <h2 class="section"><span class="num">1</span>The tip</h2>
+  <div class="thm definition">
+    <span class="head">Definition 1.1 <span class="note">(Block height)</span>.</span>
+    <span class="body">The <em>height</em> <i>H</i> of the best chain is the number of blocks stacked on the genesis block.
+      Presently <span class="val" id="d-height">&mdash;</span>, tip hash <span class="tt val" id="hash">&mdash;</span>,
+      carrying <span class="val" id="txs">&mdash;</span> transactions and a subsidy of <span class="val" id="subsidy">&mdash;</span>.</span>
+  </div>
+  <div class="thm plain">
+    <span class="head">Theorem 1.2 <span class="note">(Time since the last block)</span>.</span>
+    <span class="body">The tip was mined <span class="val since" id="since">&mdash;</span> ago, at <span class="val" id="tip-time">&mdash;</span>.</span>
+  </div>
+  <div class="proof"><span class="head">Proof.</span> Subtract the header timestamp from the node&rsquo;s clock, then keep counting.
+    (Miners set the timestamp; it may wander by minutes.) <span class="qed" aria-hidden="true"></span></div>
+
+  <h2 class="section"><span class="num">2</span>Fees</h2>
+  <div class="thm definition">
+    <span class="head">Definition 2.1 <span class="note">(Feerate)</span>.</span>
+    <span class="body">The <em>feerate</em> of a transaction is its fee divided by its virtual size, in sat/vB.
+      The node&rsquo;s own estimates, from <span class="tt">estimatesmartfee</span>:</span>
+  </div>
+  <table class="booktabs" id="fees">
+    <thead><tr><th>target</th><th>blocks</th><th>sat/vB</th></tr></thead>
+    <tbody>
+      <tr><td>next block</td><td id="e1b">&mdash;</td><td class="val" id="e1">&mdash;</td></tr>
+      <tr><td>half hour</td><td id="e3b">&mdash;</td><td class="val" id="e3">&mdash;</td></tr>
+      <tr><td>one hour</td><td id="e6b">&mdash;</td><td class="val" id="e6">&mdash;</td></tr>
+    </tbody>
+  </table>
+  <div class="thm plain">
+    <span class="head">Proposition 2.2 <span class="note">(The tip, by percentile)</span>.</span>
+    <span class="body">In the last block, feerates ran <span class="val" id="pct">&mdash;</span> sat/vB from the 10th to the 90th percentile;
+      the median fee paid was <span class="val" id="medfee">&mdash;</span>, the mean <span class="val" id="avgfee">&mdash;</span>.</span>
+  </div>
+
+  <h2 class="section"><span class="num">3</span>The mempool</h2>
+  <div class="thm plain">
+    <span class="head">Lemma 3.1 <span class="note">(Waiting room)</span>.</span>
+    <span class="body">There are <span class="val big" id="mp-tx">&mdash;</span> transactions waiting, occupying
+      <span class="val" id="mp-vb">&mdash;</span> and offering <span class="val" id="mp-fee">&mdash;</span> in fees.
+      Nothing below <span class="val" id="mp-min">&mdash;</span> gets in.</span>
+  </div>
+
+  <h2 class="section"><span class="num">4</span>The difficulty epoch</h2>
+  <div class="thm definition">
+    <span class="head">Definition 4.1 <span class="note">(Epoch)</span>.</span>
+    <span class="body">Every 2016 blocks the network retargets its difficulty. We are <span class="val" id="ep-done">&mdash;</span>
+      blocks into the present epoch, with <span class="val" id="ep-left">&mdash;</span> to go (retarget near <span class="val" id="ep-eta">&mdash;</span>).
+      Current difficulty: <span class="val" id="diff">&mdash;</span>.</span>
+  </div>
+  <div class="ruler" role="progressbar" aria-valuemin="0" aria-valuemax="2016" id="ep-bar"><div class="ticks"></div><div class="fill" id="ep-fill"></div></div>
+  <div class="ruler-labels"><span id="ep-start">&mdash;</span><span id="ep-pct">&mdash;</span><span id="ep-next">&mdash;</span></div>
+
+  <h2 class="section"><span class="num">5</span>The halving</h2>
+  <div class="thm plain">
+    <span class="head">Corollary 5.1 <span class="note">(Halving countdown)</span>.</span>
+    <span class="body">The subsidy halves at height <span class="val" id="hv-h">&mdash;</span>, which is
+      <span class="val big" id="hv-left">&mdash;</span> blocks away; at ten minutes a block, around <span class="val" id="hv-eta">&mdash;</span>.
+      We are in era <span class="val" id="hv-era">&mdash;</span>.</span>
+  </div>
+  <div class="ruler" id="hv-bar"><div class="ticks"></div><div class="fill" id="hv-fill"></div></div>
+  <div class="ruler-labels"><span id="hv-start">&mdash;</span><span id="hv-pct">&mdash;</span><span id="hv-next">&mdash;</span></div>
+
+  <h2 class="section"><span class="num">6</span>Being told</h2>
+  <div class="thm plain" id="subscribe">
+    <span class="head">Remark 6.1 <span class="note">(Subscribing to blocks)</span>.</span>
+    <span class="body">Anything may listen for the next block, with no account and no key. Each of these is read-only:</span>
+  </div>
+  <ul class="subs">
+    <li><span class="tt" id="sub-stream">/api/stream</span> &mdash; a live stream (Server-Sent Events); one <span class="tt">block</span> event per new block, <span class="tt">Last-Event-ID</span> honoured.</li>
+    <li><span class="tt" id="sub-tip">/api/tip</span> &mdash; the tip as three fields: height, hash, time.</li>
+    <li><span class="tt" id="sub-clock">/api/clock</span> &mdash; the whole page as JSON.</li>
+    <li><a href="/api.html">API documentation</a> &mdash; every field, the stream&rsquo;s reconnect behaviour, limits, examples (version 1, read-only, no keys).</li>
+    <li id="sub-ntfy-li" hidden><span class="tt" id="sub-ntfy">ntfy</span> &mdash; a phone notification for each block (ntfy topic).</li>
+  </ul>
+  <noscript><div class="noscript-note"><span class="sc">JavaScript is off.</span> The figures on this page are live and need it. Without it, the same data is at <a href="/api/tip">/api/tip</a> and <a href="/api/clock">/api/clock</a>.</div></noscript>
+</div>
+
+<figure class="gasket-fig">
+  <div class="wide"><svg id="gasket" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <figcaption><b>Figure.</b> Four equal circles between two parallel lines; every gap is filled, recursively, by Descartes&rsquo; rule
+    <i>k</i>&#8324; = <i>k</i>&#8321; + <i>k</i>&#8322; + <i>k</i>&#8323; &plusmn; 2&radic;(<i>k</i>&#8321;<i>k</i>&#8322; + <i>k</i>&#8322;<i>k</i>&#8323; + <i>k</i>&#8323;<i>k</i>&#8321;), lines counting as curvature zero. It flickers when a block arrives.</figcaption>
+</figure>
+
+<div class="page cont">
+  <div class="model" aria-label="Model coming soon">
+    <div class="box3d" aria-hidden="true"><div class="cube"><span></span><span></span><span></span><span></span></div></div>
+    <div class="label"><span class="sc upright">Model.</span> coming soon<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+  </div>
+
+  <h2 class="section">References</h2>
+  <div class="refs"><ol>
+    <li><span>S. Nakamoto, <i>Bitcoin: A Peer-to-Peer Electronic Cash System</i>, 2008.</span></li>
+    <li><span>F. Soddy, &ldquo;The Kiss Precise,&rdquo; <i>Nature</i> <b>137</b> (1936), 1021.</span></li>
+    <li><span>R. Descartes, letter to Princess Elisabeth of Bohemia, November 1643.</span></li>
+    <li><span>Coinkite, <i>BLOCKCLOCK</i>, for the idea of a clock that counts blocks instead of hours.</span></li>
+  </ol></div>
+
+  <div class="footnote"><p><sup class="thanks">*</sup> Real data from the operator&rsquo;s own node: <span class="tt">bitcoind</span>, relayed through <span class="tt">/api/clock</span>. No public API.</p></div>
+  <div class="pagefoot">1<div class="colophon">Set in Latin Modern. No cookies, no trackers, no CDN. &middot; <a href="/api.html">API v1</a><span id="portal-wrap" hidden> &middot; <a id="portal-link" href="#">sign in</a></span></div></div>
+</div>
+
+<script src="js/gasket.js"></script>
+<script src="js/clock.js"></script>
+</body>
+</html>

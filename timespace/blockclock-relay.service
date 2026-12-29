@@ -1,0 +1,58 @@
+# Public block clock relay. Install to /etc/systemd/system/blockclock-relay.service (sudo, by xela).
+# Ingest listens on the tailnet address only; the public API listens on loopback behind Caddy.
+[Unit]
+Description=Block clock relay (public read-only API, private ingest)
+Wants=network-online.target
+After=network-online.target tailscaled.service
+
+[Service]
+Type=simple
+User=blockclock
+Group=blockclock
+ExecStart=/usr/bin/python3 /opt/blockclock/blockclock-relay.py \
+  --ingest-host 127.0.0.1 --ingest-port 8787 \
+  --public-host 127.0.0.1 --public-port 8788 \
+  --token-file /etc/blockclock/ingest.token \
+  --state-file /var/lib/blockclock/state.json
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=3
+# if tailscaled is not up yet the bind fails and systemd retries
+StartLimitIntervalSec=0
+
+# resources (timespace has 1.9 GiB, no swap)
+MemoryMax=96M
+TasksMax=512
+LimitNOFILE=2048
+
+# hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+UMask=0077
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+ReadWritePaths=/var/lib/blockclock
+ReadOnlyPaths=/etc/blockclock
+
+[Install]
+WantedBy=multi-user.target

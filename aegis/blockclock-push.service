@@ -1,0 +1,29 @@
+# User unit (no sudo). Install: cp to ~/.config/systemd/user/ then
+#   systemctl --user daemon-reload && systemctl --user enable --now blockclock-push.service
+# Outbound connections only; nothing listens. bitcoin-cli finds its own cookie.
+# Needs the user session to survive logout: loginctl enable-linger $USER (may need sudo if not already set).
+[Unit]
+Description=Block clock push (node -> public relay)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Install the script first: install -D -m 755 blockclock-push.py ~/.local/lib/blockclock/blockclock-push.py
+# bitcoin-cli must be on PATH for user units; if not, uncomment and fix:
+#Environment=BLOCKCLOCK_BITCOIN_CLI=/usr/local/bin/bitcoin-cli
+ExecStart=/usr/bin/python3 %h/.local/lib/blockclock/blockclock-push.py \
+  --url http://127.0.0.1:8787/ingest \
+  --token-file %h/.config/blockclock/push.token \
+  --detect waitfornewblock \
+  --refresh 30
+# Decision 3 (ntfy): after the token exists, add these two lines to the command above (and keep the trailing backslashes right):
+#   --ntfy-url https://ntfy.example.com/btc-blocks \
+#   --ntfy-token-file %h/.config/blockclock/ntfy.token
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Block clock API, version 1</title>
+<link rel="preload" href="fonts/lmroman10-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/clock.css">
+</head>
+<body data-state="live" class="apipage">
+<div class="page">
+  <header class="runhead"><span class="sc">btc.xyogism.lol</span><span><a href="/">back to the clock</a></span></header>
+
+  <div class="maketitle">
+    <h1>Block Clock API</h1>
+    <p class="affil">version 1 &mdash; public, read-only, no keys</p>
+  </div>
+
+  <section class="abstract">
+    <h2>Abstract</h2>
+    <p><strong>Anyone may read, nobody needs to sign up.</strong>
+      Four <span class="tt">GET</span> endpoints serve the height, hash and time of the best Bitcoin block, a full snapshot
+      (fees, mempool, difficulty epoch, halving) and a live stream that pings once per new block.
+      Every figure is read from a Bitcoin full node run by the operator, not from a public API. There are no accounts, keys or cookies, and nothing can be written through it.</p>
+  </section>
+
+  <h2 class="section"><span class="num">1</span>Overview</h2>
+  <table class="booktabs api-table">
+    <thead><tr><th>endpoint</th><th>answers</th></tr></thead>
+    <tbody>
+      <tr><td class="tt">GET /api/tip</td><td>height, hash, time of the best block</td></tr>
+      <tr><td class="tt">GET /api/clock</td><td>the full snapshot, as JSON</td></tr>
+      <tr><td class="tt">GET /api/health</td><td>is the feed alive? (for monitors)</td></tr>
+      <tr><td class="tt">GET /api/stream</td><td>live: one event per new block (Server-Sent Events)</td></tr>
+    </tbody>
+  </table>
+  <p class="prose">Base URL: <span class="tt" id="base">https://btc.xyogism.lol</span>. Version 1 is the one and only version; the paths above are stable, and fields may be added but not renamed or removed within it. All times are Unix seconds, UTC. Heights are block counts, fees are in satoshis or sat/vB.</p>
+
+  <h2 class="section"><span class="num">2</span>Headers, CORS and caching</h2>
+  <div class="thm plain">
+    <span class="head">Rule 2.1 <span class="note">(Any origin may read)</span>.</span>
+    <span class="body">Every API answer carries <span class="tt">Access-Control-Allow-Origin: *</span>, so a page on any site may call it from the browser.
+      Credentials are never used or needed. <span class="tt">OPTIONS</span> answers <span class="tt">204</span>. Only <span class="tt">GET</span>, <span class="tt">HEAD</span> and <span class="tt">OPTIONS</span> exist; any other method is <span class="tt">405</span>. Requests must not carry a body: a <span class="tt">Content-Length</span> above zero or a chunked body is <span class="tt">400</span>.</span>
+  </div>
+  <div class="thm plain">
+    <span class="head">Rule 2.2 <span class="note">(No caching)</span>.</span>
+    <span class="body">Answers are sent with <span class="tt">Cache-Control: no-store</span>. The snapshot is refreshed about every 30 seconds and at once on each block, so polling more often than every 10 seconds gains nothing. For instant news, use the stream.</span>
+  </div>
+  <div class="thm plain">
+    <span class="head">Rule 2.3 <span class="note">(Fair use)</span>.</span>
+    <span class="body">Each address may make about <b>60</b> requests a minute to <span class="tt">/api/clock</span>, <span class="tt">/api/tip</span> and <span class="tt">/api/health</span> together (a budget that refills evenly, about one per second). Over that, the answer is <span class="tt">429</span> with a <span class="tt">Retry-After</span> header giving the seconds to wait. The stream has its own limits (section 5). There are no keys to raise them.</span>
+  </div>
+
+  <h2 class="section"><span class="num">3</span><span class="tt">GET /api/tip</span></h2>
+  <p class="prose">The smallest useful answer, for scripts.</p>
+  <pre class="code" id="ex-tip">{"height":976838,"hash":"000000000000000000003e4062ddf0e2bbbd8a53aca70b32929e3b3eda3bda7a","time":1795233569}</pre>
+  <p class="prose"><span class="tt">height</span> is the block height, <span class="tt">hash</span> the 64-hex block hash, <span class="tt">time</span> the block header timestamp. Before the feed has ever reported, the answer is <span class="tt">503</span> with <span class="tt">{"ok":false,"error":"no data yet"}</span>.</p>
+
+  <h2 class="section"><span class="num">4</span><span class="tt">GET /api/clock</span></h2>
+  <p class="prose">Everything the clock page shows. Example:</p>
+  <pre class="code" id="ex-clock">{
+  "ok": true,
+  "source": "bitcoind",
+  "source_note": "This is real node data. Every figure is read from a Bitcoin full node run by the operator, not from a public API.",
+  "chain": "main",
+  "synced": true,
+  "verification_progress": 1,
+  "height": 976838,
+  "hash": "000000000000000000003e4062ddf0e2bbbd8a53aca70b32929e3b3eda3bda7a",
+  "hash_short": "00000000…da3bda7a",
+  "time": 1795233569,
+  "mediantime": 1795231225,
+  "seconds_since_block": 524,
+  "tx_count": 2331,
+  "median_fee_sats": 353,
+  "avg_fee_sats": 1050,
+  "median_feerate_sat_vb": 1,
+  "feerate_percentiles_sat_vb": {
+    "p10": 0,
+    "p25": 0,
+    "p50": 1,
+    "p75": 2,
+    "p90": 4
+  },
+  "subsidy_sats": 312500000,
+  "estimates_sat_vb": {
+    "next": {
+      "target": 1,
+      "sat_per_vB": 1.073,
+      "blocks": 2
+    },
+    "half_hour": {
+      "target": 3,
+      "sat_per_vB": 1.073,
+      "blocks": 3
+    },
+    "hour": {
+      "target": 6,
+      "sat_per_vB": 0.132,
+      "blocks": 6
+    }
+  },
+  "mempool": {
+    "tx": 58312,
+    "vbytes": 35256616,
+    "total_fee_btc": 0.06490851,
+    "min_fee_sat_vb": 0.1
+  },
+  "difficulty": 134823837323272.7,
+  "epoch": {
+    "start_height": 975744,
+    "next_height": 977760,
+    "blocks_done": 1094,
+    "blocks_total": 2016,
+    "blocks_remaining": 922,
+    "progress": 0.542659
+  },
+  "halving": {
+    "next_height": 1050000,
+    "blocks_remaining": 73162,
+    "era": 4
+  },
+  "fetched_at": 1795234093,
+  "relay": {
+    "last_push_at": 1795234093,
+    "stale": false
+  }
+}</pre>
+  <table class="booktabs api-table">
+    <thead><tr><th>field</th><th>meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="tt">ok, source</td><td><span class="tt">true</span>; always <span class="tt">"bitcoind"</span></td></tr>
+      <tr><td class="tt">source_note</td><td>provenance sentence (real node data)</td></tr>
+      <tr><td class="tt">chain, synced, verification_progress</td><td><span class="tt">"main"</span> only; node fully verified?; 0&ndash;1</td></tr>
+      <tr><td class="tt">height, hash, hash_short</td><td>best block; short form is first 8 + last 8 hex</td></tr>
+      <tr><td class="tt">time, mediantime</td><td>header timestamp; BIP113 median time</td></tr>
+      <tr><td class="tt">seconds_since_block</td><td>age of the block, computed when you ask</td></tr>
+      <tr><td class="tt">tx_count</td><td>transactions in the best block</td></tr>
+      <tr><td class="tt">median_fee_sats, avg_fee_sats</td><td>fees paid in that block, satoshis</td></tr>
+      <tr><td class="tt">median_feerate_sat_vb, feerate_percentiles_sat_vb</td><td>sat/vB in that block; p10, p25, p50, p75, p90</td></tr>
+      <tr><td class="tt">subsidy_sats</td><td>block subsidy, satoshis</td></tr>
+      <tr><td class="tt">estimates_sat_vb</td><td><span class="tt">next</span>, <span class="tt">half_hour</span>, <span class="tt">hour</span>: target blocks, fee estimate (sat/vB or <span class="tt">null</span>), blocks it applies to</td></tr>
+      <tr><td class="tt">mempool</td><td><span class="tt">tx</span>, <span class="tt">vbytes</span>, <span class="tt">total_fee_btc</span>, <span class="tt">min_fee_sat_vb</span></td></tr>
+      <tr><td class="tt">difficulty</td><td>current difficulty</td></tr>
+      <tr><td class="tt">epoch</td><td>2016-block retarget window: start, next retarget height, blocks done and remaining, progress 0&ndash;1</td></tr>
+      <tr><td class="tt">halving</td><td>next halving height, blocks remaining, era</td></tr>
+      <tr><td class="tt">fetched_at</td><td>when the node was read</td></tr>
+      <tr><td class="tt">relay.last_push_at, relay.stale</td><td>when the feed last reported; true when it has been quiet too long (see 6)</td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="section"><span class="num">5</span><span class="tt">GET /api/stream</span></h2>
+  <div class="thm definition">
+    <span class="head">Definition 5.1 <span class="note">(The ping)</span>.</span>
+    <span class="body">A <span class="tt">text/event-stream</span> that stays open. When a new block arrives, one event is sent within about a second:</span>
+  </div>
+  <pre class="code" id="ex-event">retry: 5000
+
+event: block
+id: 976838
+data: {"height":976838,"hash":"000000000000000000003e4062ddf0e2bbbd8a53aca70b32929e3b3eda3bda7a","time":1795233569,"tx_count":2331,"reorg":false}
+
+: hb</pre>
+  <ul class="subs">
+    <li>The only event name is <span class="tt">block</span>. <span class="tt">id</span> is the height. <span class="tt">reorg</span> is <span class="tt">true</span> when the chain tip was replaced by a competing block (same or lower height); otherwise <span class="tt">false</span>.</li>
+    <li>On connect you get the latest block at once (so a fresh page can draw without waiting). A comment line <span class="tt">: hb</span> is sent about every 25 seconds to keep the connection open; ignore it.</li>
+    <li>The server asks clients to wait 5 seconds before reconnecting (<span class="tt">retry: 5000</span>). Browsers&rsquo; <span class="tt">EventSource</span> reconnects by itself and sends <span class="tt">Last-Event-ID</span>; the server then replays any block it still holds above that height, so a dropped connection loses nothing. Other clients should send <span class="tt">Last-Event-ID</span> themselves.</li>
+    <li>The event carries only a few fields. For the rest, read <span class="tt">/api/clock</span> when an event arrives.</li>
+    <li><b>Limits.</b> At most <b>2</b> open streams per address and <b>200</b> in total. Beyond that the answer is <span class="tt">429</span> (your address) or <span class="tt">503</span> (everyone) with a <span class="tt">Retry-After</span> header; back off and try later.</li>
+    <li><b>Lifetime.</b> A stream lasts at most <b>one hour</b>. The server then sends <span class="tt">retry: 5000</span> and closes the connection cleanly; <span class="tt">EventSource</span> reconnects by itself, with <span class="tt">Last-Event-ID</span>, so no block is missed. Plain clients should simply reconnect.</li>
+  </ul>
+
+  <h2 class="section"><span class="num">6</span><span class="tt">GET /api/health</span> and staleness</h2>
+  <pre class="code" id="ex-health">{"ok":true,"height":976838}</pre>
+  <p class="prose">Only two fields: <span class="tt">ok</span> (up or down) and <span class="tt">height</span> (the latest block, or <span class="tt">null</span> if none has ever been seen). Status <span class="tt">200</span> when up, <span class="tt">503</span> when down. Nothing else is revealed.</p>
+  <div class="thm plain">
+    <span class="head">Rule 6.1 <span class="note">(When the feed pauses)</span>.</span>
+    <span class="body">If the node has not reported for 30 minutes (about three missed blocks), <span class="tt">/api/health</span> answers <span class="tt">503</span> with
+      <span class="tt">{"ok":false,"height":&hellip;}</span> (the last block it knew), and <span class="tt">/api/clock</span> keeps serving that block with <span class="tt">relay.stale</span> set to <span class="tt">true</span>. Before the first report ever arrives, <span class="tt">height</span> is <span class="tt">null</span> and
+      <span class="tt">/api/clock</span> and <span class="tt">/api/tip</span> answer <span class="tt">503</span>. The service never falls back to a public source: a paused feed is shown as paused.</span>
+  </div>
+
+  <h2 class="section"><span class="num">7</span>Examples</h2>
+  <p class="prose">curl:</p>
+  <pre class="code" id="ex-curl">curl -s https://btc.xyogism.lol/api/tip
+curl -s https://btc.xyogism.lol/api/clock
+curl -s -o /dev/null -w '%{http_code}\n' https://btc.xyogism.lol/api/health
+curl -N https://btc.xyogism.lol/api/stream</pre>
+  <p class="prose">Browser JavaScript (no library):</p>
+  <pre class="code" id="ex-js">const es = new EventSource("https://btc.xyogism.lol/api/stream");
+es.addEventListener("block", (e) =&gt; {
+  const b = JSON.parse(e.data);          // {height, hash, time, tx_count, reorg}
+  console.log("block", b.height, b.reorg ? "(reorg)" : "");
+  // for fees, mempool and the rest:
+  // fetch("https://btc.xyogism.lol/api/clock").then(r =&gt; r.json()).then(console.log);
+});
+es.onerror = () =&gt; console.log("connection lost; the browser retries by itself");</pre>
+  <p class="prose">Shell, one line per block:</p>
+  <pre class="code" id="ex-sh">curl -sN https://btc.xyogism.lol/api/stream | while read -r line; do
+  case "$line" in data:*) echo "${line#data: }" ;; esac
+done</pre>
+
+  <h2 class="section"><span class="num">8</span>Errors</h2>
+  <table class="booktabs api-table">
+    <thead><tr><th>status</th><th>meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="tt">200</td><td>ok</td></tr>
+      <tr><td class="tt">400</td><td>the request carried a body</td></tr>
+      <tr><td class="tt">404, 405</td><td>no such path; method not allowed (only GET, HEAD, OPTIONS)</td></tr>
+      <tr><td class="tt">429</td><td>over about 60 requests a minute, or more than 2 open streams, from your address (<span class="tt">Retry-After</span>)</td></tr>
+      <tr><td class="tt">503</td><td>feed has not reported yet or is paused, or all 200 stream slots are taken (<span class="tt">Retry-After</span> for the latter)</td></tr>
+    </tbody>
+  </table>
+  <p class="prose">Error bodies are JSON: <span class="tt">{"ok":false,"error":"&hellip;"}</span>.</p>
+
+  <div id="ntfy-li" hidden>
+    <h2 class="section"><span class="num">9</span>Phone notifications</h2>
+    <p class="prose">One notification per block, no account: subscribe to the ntfy topic <span class="tt" id="ntfy-url"></span>.</p>
+  </div>
+
+  <div class="pagefoot"><a href="/">the clock</a><div class="colophon">Set in Latin Modern. No cookies, no trackers, no CDN. API version 1, read-only.</div></div>
+</div>
+<script src="js/api.js"></script>
+</body>
+</html>
